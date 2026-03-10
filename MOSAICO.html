@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Multiplicar / Mosaico</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <h1>Multiplicar / Mosaico</h1>
+  <div class="controls">
+    <div class="control-item">
+      <label for="files">Carregar imagens/PDF:</label>
+      <input id="files" type="file" accept="image/png,image/jpeg,image/avif,image/webp,application/pdf" multiple />
+    </div>
+    <div class="control-item">
+      <label for="presets">Presets:</label>
+      <select id="presets">
+        <option value="">-- Selecione um preset --</option>
+        <option value="2 por folha">2 por folha</option>
+        <option value="4 por folha">4 por folha</option>
+        <option value="6 por folha">6 por folha</option>
+        <option value="8 por folha">8 por folha</option>
+        <option value="9 por folha">9 por folha</option>
+        <option value="20 por folha">20 por folha</option>
+        <option value="30 por folha">30 por folha</option>
+        <option value="Foto Passe">Foto Passe</option>
+        <option value="9x13">9x13</option>
+        <option value="10x10">10x10</option>
+        <option value="10x15">10x15</option>
+        <option value="13x18">13x18</option>
+        <option value="15x20">15x20</option>
+        <option value="20x20">20x20</option>
+        <option value="20x25">20x25</option>
+        <option value="20x29,7">20x29,7</option>
+        <option value="21x29,7 A4">21x29,7 A4</option>
+        <option value="Azulejo">Azulejo</option>
+        <option value="Porta Chaves Peq">Porta Chaves Peq</option>
+        <option value="Porta Chaves Med">Porta Chaves Med</option>
+        <option value="Porta Chaves Grd">Porta Chaves Grd</option>
+        <option value="Iman Acrilico">Iman Acrilico</option>
+        <option value="Tapete Rato">Tapete Rato</option>
+        <option value="Caneca">Caneca</option>
+        <option value="Puzzle A4">Puzzle A4</option>
+      </select>
+    </div>
+    <div class="control-item modo">
+      <label for="layoutMode">Modo:</label>
+      <select id="layoutMode">
+        <option value="grid">Grelha</option>
+        <option value="fixed">Medida</option>
+      </select>
+    </div>
+    <div class="control-item">
+      <label for="multiplier">Multiplicar imagem:</label>
+      <input id="multiplier" type="number" min="1" value="1" />
+    </div>
+    <div class="control-item" id="gridSettings" style="display:flex;gap:8px;align-items:center;">
+      <label for="rows">Linhas:</label>
+      <input id="rows" type="number" value="2" min="1" style="width:50px" />
+      <label for="cols">Colunas:</label>
+      <input id="cols" type="number" value="2" min="1" max="10" style="width:50px" />
+    </div>
+    <div class="control-item" id="fixedSettings" style="display:none;gap:8px;align-items:center;">
+      <label for="fixedW">Tamanho fixo (L×A mm):</label>
+      <input id="fixedW" type="number" value="50" min="1" style="width:50px" />
+      <input id="fixedH" type="number" value="50" min="1" style="width:50px" />
+    </div>
+    <div class="control-item">
+      <label for="margin">Margem (mm):</label>
+      <input id="margin" type="number" value="5" min="0" />
+    </div>
+    <div class="control-item">
+      <label for="spacing">Espaçamento (mm):</label>
+      <input id="spacing" type="number" value="0" min="0" />
+    </div>
+    <div class="control-item">
+      <label>Mostrar grelha:</label>
+      <label class="toggle-btn">
+        <input id="showGrid" type="checkbox" checked />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="control-item">
+      <label>Esticar imagens:</label>
+      <label class="toggle-btn">
+        <input id="stretchImages" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="control-item">
+      <label for="quality">Resolução:</label>
+      <select id="quality">
+        <option value="1" selected>Normal</option>
+        <option value="2">Qualidade</option>
+      </select>
+    </div>
+    <div class="control-item">
+      <button id="generate" class="btn btn-primary">Gerar PDF</button>
+    </div>
+    <div class="control-item">
+      <button id="clear" class="btn btn-ghost">Limpar</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sidebar" id="thumbContainer">
+      <div id="thumbs" class="thumbs"></div>
+    </div>
+    <div class="main">
+      <div class="preview-area" style="position: relative; display: inline-block;">
+        <canvas id="previewCanvas" width="595" height="842"></canvas>
+        <div class="nav-buttons" aria-label="Navegação de página">
+          <button id="prevPage" title="Página anterior" aria-label="Página anterior">←</button>
+          <button id="nextPage" title="Próxima página" aria-label="Próxima página">→</button>
+        </div>
+        <div id="pageIndicator">1 / 1</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="https://unpkg.com/sortablejs@1.15.0/Sortable.min.js"></script>
+
+  <script>
+    const { jsPDF } = window.jspdf;
+    const filesEl = document.getElementById('files');
+    const thumbs = document.getElementById('thumbs');
+    const generateBtn = document.getElementById('generate');
+    const clearBtn = document.getElementById('clear');
+    const layoutMode = document.getElementById('layoutMode');
+    const gridSettings = document.getElementById('gridSettings');
+    const fixedSettings = document.getElementById('fixedSettings');
+    const showGrid = document.getElementById('showGrid');
+    const stretchImages = document.getElementById('stretchImages');
+    const canvas = document.getElementById('previewCanvas');
+    const ctx = canvas.getContext('2d');
+    const multiplierInput = document.getElementById('multiplier');
+    const qualitySelect = document.getElementById('quality');
+    const pdfjsLib = window.pdfjsLib;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    let originalImages = [];
+    let images = [];
+    let sortableInstance = null;
+    let drawScheduled = false;
+
+    let currentPage = 1;
+    let totalPages = 1;
+
+    const presets = {
+      "2 por folha": {
+        layoutMode: 'grid',
+        multiplier: '2',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '2',
+        cols: '1'
+      },
+      "4 por folha": {
+        layoutMode: 'grid',
+        multiplier: '4',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '2',
+        cols: '2'
+      },
+      "6 por folha": {
+        layoutMode: 'grid',
+        multiplier: '6',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '3',
+        cols: '2'
+      },
+      "8 por folha": {
+        layoutMode: 'grid',
+        multiplier: '8',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '4',
+        cols: '2'
+      },
+      "9 por folha": {
+        layoutMode: 'grid',
+        multiplier: '9',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '3',
+        cols: '3'
+      },
+      "20 por folha": {
+        layoutMode: 'grid',
+        multiplier: '20',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '5',
+        cols: '4'
+      },
+      "30 por folha": {
+        layoutMode: 'grid',
+        multiplier: '30',
+        margin: '0',
+        spacing: '0',
+        showGrid:false,
+        stretchImages: true,
+        rows: '6',
+        cols: '5'
+      },
+      "Foto Passe": {
+        layoutMode: 'fixed',
+        multiplier: '10',
+        margin: '5',
+        spacing: '0',
+        showGrid: true,
+        stretchImages: false,
+        fixedW: '35',
+        fixedH: '45'
+      },
+      "10x15": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '5',
+        spacing: '2',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '150',
+        fixedH: '100'
+      },
+      "13x18": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '5',
+        spacing: '2',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '180',
+        fixedH: '130'
+      },
+      "15x20": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '5',
+        spacing: '2',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '150',
+        fixedH: '200'
+      },
+      "20x25": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '5',
+        spacing: '2',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '200',
+        fixedH: '250'
+      },
+      "10x10": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '100',
+        fixedH: '100'
+      },
+      "20x20": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '5',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '200',
+        fixedH: '200'
+      },
+      "20x29,7": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '0',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '200',
+        fixedH: '297'
+      },
+      "21x29,7 A4": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '0',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '210',
+        fixedH: '297'
+      },
+      "9x13": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '3',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '90',
+        fixedH: '130'
+      },
+      "Azulejo": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '3',
+        showGrid: true,
+        stretchImages: true,
+        fixedW: '155',
+        fixedH: '155'
+      },
+      "Porta Chaves Peq": {
+        layoutMode: 'fixed',
+        multiplier: '2',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '32',
+        fixedH: '32'
+      },
+      "Porta Chaves Med": {
+        layoutMode: 'fixed',
+        multiplier: '2',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '35',
+        fixedH: '50'
+      },
+      "Porta Chaves Grd": {
+        layoutMode: 'fixed',
+        multiplier: '2',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '45',
+        fixedH: '70'
+      },
+      "Iman Acrilico": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '45',
+        fixedH: '70'
+      },
+      "Tapete Rato": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '0',
+        showGrid: false,
+        stretchImages: true,
+        fixedW: '199',
+        fixedH: '240'
+      },
+      "Caneca": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '0',
+        showGrid: true,
+        stretchImages: true,
+        fixedW: '210',
+        fixedH: '93'
+      },
+      "Puzzle A4": {
+        layoutMode: 'fixed',
+        multiplier: '1',
+        margin: '3',
+        spacing: '0',
+        showGrid: true,
+        stretchImages: true,
+        fixedW: '199',
+        fixedH: '278'
+      }
+    };
+
+    document.getElementById('presets').addEventListener('change', function() {
+      const selected = this.value;
+      if (!selected || !presets[selected]) return;
+
+      const config = presets[selected];
+      for (const key in config) {
+        const el = document.getElementById(key);
+        if (el) {
+          if (el.type === "checkbox") {
+            el.checked = config[key];
+          } else {
+            el.value = config[key];
+          }
+          el.dispatchEvent(new Event('input'));
+          el.dispatchEvent(new Event('change'));
+        }
+      }
+    });
+
+    layoutMode.addEventListener('change', () => {
+      gridSettings.style.display = layoutMode.value === 'grid' ? 'flex' : 'none';
+      fixedSettings.style.display = layoutMode.value === 'fixed' ? 'flex' : 'none';
+      currentPage = 1;
+      scheduleDrawPreview();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      originalImages = [];
+      images = [];
+      thumbs.innerHTML = '';
+      filesEl.value = '';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      currentPage = 1;
+      updatePageIndicator();
+    });
+
+    filesEl.addEventListener('change', async e => {
+      const fls = Array.from(e.target.files || []);
+      for (const f of fls) {
+        if (f.type === 'application/pdf') {
+          const numPages = await getNumPages(f);
+          let pageSelection = window.prompt(`O PDF tem ${numPages} página(s).\nClique "OK" para importar tudo, ou escolha os números de páginas a importar (ex: 1,3,5-7)`);
+          let pagesToLoad = (!pageSelection || pageSelection.toLowerCase() === 'todas') ? null : parsePageSelection(pageSelection, numPages);
+          const pdfImgs = await renderPDFToImages(f, pagesToLoad);
+          originalImages = originalImages.concat(pdfImgs);
+        } else if (/^image\/(png|jpeg|avif|webp)$/.test(f.type)) {
+          const dataURL = await readFileAsDataURL(f);
+          const dims = await getImageSize(dataURL);
+          originalImages.push({ file: f, dataURL, w: dims.w, h: dims.h, orientation: 'portrait' });
+        }
+      }
+      filesEl.value = '';
+      currentPage = 1;
+      await applyMultiplicationAndRender();
+
+      if (!sortableInstance) {
+        sortableInstance = new Sortable(thumbs, {
+          animation: 150,
+          ghostClass: 'ghost',
+          onEnd: () => {
+            const nodes = Array.from(thumbs.children);
+            const newImages = [];
+            nodes.forEach(node => {
+              const idx = parseInt(node.dataset.index);
+              if (!isNaN(idx) && images[idx]) newImages.push(images[idx]);
+            });
+            images = newImages;
+            originalImages = [...images];
+            nodes.forEach((node, i) => node.dataset.index = i);
+            currentPage = 1;
+            applyMultiplicationAndRender();
+          }
+        });
+      }
+    });
+
+    const layoutControlIds = [
+      'rows', 'cols', 'margin', 'spacing', 'showGrid', 'layoutMode', 'fixedW', 'fixedH', 'stretchImages'
+    ];
+    layoutControlIds.forEach(id => {
+      const elem = document.getElementById(id);
+      if (elem) {
+        elem.removeEventListener('change', scheduleDrawPreview);
+        elem.removeEventListener('input', scheduleDrawPreview);
+        elem.addEventListener('change', () => {
+          currentPage = 1;
+          scheduleDrawPreview();
+        });
+        elem.addEventListener('input', () => {
+          currentPage = 1;
+          scheduleDrawPreview();
+        });
+      }
+    });
+
+    multiplierInput.addEventListener('input', async () => {
+      currentPage = 1;
+      await applyMultiplicationAndRender();
+    });
+
+    async function rotateImageCanvas(imgData) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.height;
+          canvas.height = img.width;
+          const ctx = canvas.getContext('2d');
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(Math.PI / 2);
+          ctx.drawImage(img, -img.width / 2, -img.height / 2);
+          canvas.toBlob(blob => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              resolve({
+                dataURL: reader.result,
+                w: canvas.width,
+                h: canvas.height,
+                orientation: 'portrait'
+              });
+            };
+            reader.readAsDataURL(blob);
+          }, 'image/jpeg', 0.9);
+        };
+        img.src = imgData.dataURL;
+      });
+    }
+
+    async function applyMultiplicationAndRender() {
+      const multiplier = parseInt(multiplierInput.value) || 1;
+      images = [];
+      for (const img of originalImages) {
+        for (let i = 0; i < multiplier; i++) {
+          if (img.orientation === 'landscape') {
+            const rotated = await rotateImageCanvas(img);
+            images.push(rotated);
+          } else {
+            images.push({ ...img });
+          }
+        }
+      }
+      renderThumbs();
+      scheduleDrawPreview();
+      return Promise.resolve();
+    }
+
+    function renderThumbs() {
+      thumbs.innerHTML = '';
+      images.forEach((it, i) => {
+        const d = document.createElement('div');
+        d.className = 'thumb';
+        d.draggable = true;
+        d.dataset.index = i;
+        const img = document.createElement('img');
+        img.src = it.dataURL;
+        img.style.transform = 'none';
+        d.appendChild(img);
+
+        const flipBtn = document.createElement('button');
+        flipBtn.textContent = '↻';
+        flipBtn.title = 'Inverter orientação';
+        flipBtn.className = 'flip-btn';
+        flipBtn.onclick = async (ev) => {
+          ev.stopPropagation();
+          const origIndex = i % originalImages.length;
+          const origImg = originalImages[origIndex];
+          origImg.orientation = origImg.orientation === 'portrait' ? 'landscape' : 'portrait';
+          currentPage = 1;
+          await applyMultiplicationAndRender();
+        };
+        d.appendChild(flipBtn);
+
+        const btn = document.createElement('button');
+        btn.className = 'remove-btn';
+        btn.textContent = '×';
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          originalImages.splice(i % originalImages.length, 1);
+          currentPage = 1;
+          applyMultiplicationAndRender();
+        };
+        d.appendChild(btn);
+
+        thumbs.appendChild(d);
+      });
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(file);
+      });
+    }
+
+    function getImageSize(dataURL) {
+      return new Promise(res => {
+        const i = new Image();
+        i.onload = () => res({ w: i.naturalWidth, h: i.naturalHeight });
+        i.src = dataURL;
+      });
+    }
+
+    async function getNumPages(file) {
+      const typedarray = new Uint8Array(await file.arrayBuffer());
+      const pdf = await pdfjsLib.getDocument(typedarray).promise;
+      return pdf.numPages;
+    }
+
+    async function renderPDFToImages(file, pagesToLoad = null) {
+      const fileReader = new FileReader();
+      return new Promise((resolve, reject) => {
+        fileReader.onload = async function () {
+          const typedarray = new Uint8Array(this.result);
+          const pdf = await pdfjsLib.getDocument(typedarray).promise;
+          let numPages = pdf.numPages;
+          let imgs = [];
+          let pages = [];
+          if (pagesToLoad && pagesToLoad.length > 0) pages = pagesToLoad.filter(p => p >= 1 && p <= numPages);
+          else for (let i = 1; i <= numPages; i++) pages.push(i);
+          for (let i of pages) {
+            const page = await pdf.getPage(i);
+            const viewport = page.getViewport({ scale: 2 });
+            const tempCanvas = document.createElement('canvas');
+            const context = tempCanvas.getContext('2d');
+            tempCanvas.width = viewport.width;
+            tempCanvas.height = viewport.height;
+            await page.render({ canvasContext: context, viewport }).promise;
+            const dataURL = tempCanvas.toDataURL('image/jpeg', 1.0);
+            imgs.push({ file, dataURL, w: viewport.width, h: viewport.height, orientation: 'portrait' });
+          }
+          resolve(imgs);
+        };
+        fileReader.onerror = reject;
+        fileReader.readAsArrayBuffer(file);
+      });
+    }
+
+    function parsePageSelection(selection, maxPage) {
+      const pages = new Set();
+      const parts = selection.split(',');
+      for (const part of parts) {
+        if (part.includes('-')) {
+          const [start, end] = part.split('-').map(x => parseInt(x.trim()));
+          if (start && end && start <= end) {
+            for (let i = start; i <= end; i++) if (i >= 1 && i <= maxPage) pages.add(i);
+          }
+        } else {
+          const p = parseInt(part.trim());
+          if (p >= 1 && p <= maxPage) pages.add(p);
+        }
+      }
+      return Array.from(pages).sort((a, b) => a - b);
+    }
+
+    function scheduleDrawPreview() {
+      if (!drawScheduled) {
+        drawScheduled = true;
+        requestAnimationFrame(() => {
+          drawPreview().then(() => drawScheduled = false);
+        });
+      }
+    }
+
+    function updatePageIndicator() {
+      const pageInd = document.getElementById('pageIndicator');
+      pageInd.textContent = `${currentPage} / ${totalPages}`;
+    }
+
+    async function drawPreview() {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (images.length === 0) {
+        totalPages = 1;
+        updatePageIndicator();
+        return;
+      }
+
+      const a4w = 595 * 0.85;
+      const a4h = 842 * 0.85;
+
+      canvas.width = a4w;
+      canvas.height = a4h;
+
+      const margin = parseFloat(document.getElementById('margin').value) || 0;
+      const spacing = parseFloat(document.getElementById('spacing').value) || 0;
+      const fixedW_val = parseFloat(document.getElementById('fixedW').value) || 50;
+      const fixedH_val = parseFloat(document.getElementById('fixedH').value) || 50;
+      const mode = layoutMode.value;
+      const showG = showGrid.checked;
+      const stretch = stretchImages.checked;
+
+      const mmToPxW = a4w / 210;
+      const mmToPxH = a4h / 297;
+
+      if (mode === 'grid') {
+        const rows = parseInt(document.getElementById('rows').value) || 3;
+        const cols = parseInt(document.getElementById('cols').value) || 2;
+        const imagesPerPage = rows * cols;
+
+        totalPages = Math.ceil(images.length / imagesPerPage);
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const startIdx = (currentPage - 1) * imagesPerPage;
+        const endIdx = Math.min(startIdx + imagesPerPage, images.length);
+        const pageImages = images.slice(startIdx, endIdx);
+
+        const contentW = a4w - 2 * margin * mmToPxW;
+        const contentH = a4h - 2 * margin * mmToPxH;
+        const cellW = (contentW - (cols - 1) * spacing * mmToPxW) / cols;
+        const cellH = (contentH - (rows - 1) * spacing * mmToPxH) / rows;
+
+        let i = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (i >= pageImages.length) break;
+            const img = new Image();
+            img.src = pageImages[i].dataURL;
+            await new Promise(ok => img.onload = ok);
+
+            const boxX = margin * mmToPxW + c * (cellW + spacing * mmToPxW);
+            const boxY = margin * mmToPxH + r * (cellH + spacing * mmToPxH);
+
+            const ar = img.naturalWidth / img.naturalHeight;
+            const boxAr = cellW / cellH;
+            let dw = cellW;
+            let dh = cellH;
+
+            if (!stretch) {
+              if (ar > boxAr) dh = dw / ar;
+              else dw = dh * ar;
+            }
+
+            const dx = boxX + (cellW - dw) / 2;
+            const dy = boxY + (cellH - dh) / 2;
+
+            ctx.drawImage(img, dx, dy, dw, dh);
+
+            if (showG) {
+              ctx.strokeStyle = '#ccc';
+              ctx.strokeRect(boxX, boxY, cellW, cellH);
+            }
+            i++;
+          }
+        }
+      } else {
+        const wpx = fixedW_val * mmToPxW;
+        const hpx = fixedH_val * mmToPxH;
+        const colsPerPage = Math.floor((a4w - 2 * margin * mmToPxW + spacing * mmToPxW) / (wpx + spacing * mmToPxW));
+        const rowsPerPage = Math.floor((a4h - 2 * margin * mmToPxH + spacing * mmToPxH) / (hpx + spacing * mmToPxH));
+        const imagesPerPage = colsPerPage * rowsPerPage;
+
+        totalPages = Math.ceil(images.length / imagesPerPage);
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const startIdx = (currentPage - 1) * imagesPerPage;
+        const endIdx = Math.min(startIdx + imagesPerPage, images.length);
+        const pageImages = images.slice(startIdx, endIdx);
+
+        const totalCols = Math.min(colsPerPage, pageImages.length);
+        const totalRows = Math.ceil(pageImages.length / totalCols);
+        const usedWidth = totalCols * wpx + (totalCols - 1) * spacing * mmToPxW;
+        const usedHeight = totalRows * hpx + (totalRows - 1) * spacing * mmToPxH;
+        const offsetX = margin * mmToPxW + ((a4w - 2 * margin * mmToPxW - usedWidth) / 2);
+        const offsetY = margin * mmToPxH + ((a4h - 2 * margin * mmToPxH - usedHeight) / 2);
+
+        for (let i = 0; i < pageImages.length; i++) {
+          const imgData = pageImages[i];
+          const img = new Image();
+          img.src = imgData.dataURL;
+          await new Promise(resolve => img.onload = resolve);
+
+          const col = i % totalCols;
+          const row = Math.floor(i / totalCols);
+          const x = offsetX + col * (wpx + spacing * mmToPxW);
+          const y = offsetY + row * (hpx + spacing * mmToPxH);
+
+          const ar = img.naturalWidth / img.naturalHeight;
+          const boxAr = wpx / hpx;
+          let dw = wpx;
+          let dh = hpx;
+
+          if (!stretch) {
+            if (ar > boxAr) dh = dw / ar;
+            else dw = dh * ar;
+          }
+
+          const dx = x + (wpx - dw) / 2;
+          const dy = y + (hpx - dh) / 2;
+
+          ctx.drawImage(img, dx, dy, dw, dh);
+
+          if (showG) {
+            ctx.strokeStyle = '#ccc';
+            ctx.strokeRect(x, y, wpx, hpx);
+          }
+        }
+      }
+      updatePageIndicator();
+    }
+
+    async function generateHighResImage(img, scaleFactor) {
+      return new Promise((resolve) => {
+        const tempImage = new Image();
+        tempImage.onload = () => {
+          const canvasHR = document.createElement('canvas');
+          canvasHR.width = tempImage.naturalWidth * scaleFactor;
+          canvasHR.height = tempImage.naturalHeight * scaleFactor;
+          const ctxHR = canvasHR.getContext('2d');
+
+          // Preenche o fundo com branco para PNGs transparentes
+          ctxHR.fillStyle = '#ffffff';
+          ctxHR.fillRect(0, 0, canvasHR.width, canvasHR.height);
+
+          ctxHR.scale(scaleFactor, scaleFactor);
+          ctxHR.drawImage(tempImage, 0, 0);
+
+          // Converte para JPEG para evitar fundo preto no PDF
+          const highResDataURL = canvasHR.toDataURL('image/jpeg', 1.0);
+          resolve({ dataURL: highResDataURL, w: canvasHR.width, h: canvasHR.height, orientation: 'portrait' });
+        };
+        tempImage.src = img.dataURL;
+      });
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      if (images.length === 0) return;
+
+      const a4w = 210;
+      const a4h = 297;
+      const margin = parseFloat(document.getElementById('margin').value) || 0;
+      const spacing = parseFloat(document.getElementById('spacing').value) || 0;
+      const fixedW = parseFloat(document.getElementById('fixedW').value) || 50;
+      const fixedH = parseFloat(document.getElementById('fixedH').value) || 50;
+      const mode = layoutMode.value;
+      const showG = showGrid.checked;
+      const stretch = stretchImages.checked;
+
+      const scaleFactor = parseInt(qualitySelect.value) || 2;
+
+      const doc = new jsPDF({ unit: 'mm', format: [a4w, a4h], orientation: 'portrait' });
+
+      const highResImages = await Promise.all(images.map(img => generateHighResImage(img, scaleFactor)));
+
+      const addImageAsync = (imgDataURL, x, y, w, h) => {
+        return new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => {
+            doc.addImage(img, 'JPEG', x, y, w, h);
+            resolve();
+          };
+          img.src = imgDataURL;
+        });
+      };
+
+      if (mode === 'grid') {
+        const rows = parseInt(document.getElementById('rows').value) || 3;
+        const cols = parseInt(document.getElementById('cols').value) || 2;
+        const contentW = a4w - 2 * margin;
+        const contentH = a4h - 2 * margin;
+        const cellW = (contentW - (cols - 1) * spacing) / cols;
+        const cellH = (contentH - (rows - 1) * spacing) / rows;
+        let i = 0;
+        for (let pageStart = 0; pageStart < highResImages.length; pageStart += rows * cols) {
+          if (pageStart > 0) doc.addPage();
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (i >= highResImages.length) break;
+              const img = highResImages[i];
+              const x = margin + c * (cellW + spacing);
+              const y = margin + r * (cellH + spacing);
+
+              let dw = cellW;
+              let dh = cellH;
+
+              const ar = img.w / img.h;
+              const boxAr = cellW / cellH;
+
+              if (!stretch) {
+                if (ar > boxAr) dh = dw / ar;
+                else dw = dh * ar;
+              }
+
+              const dx = x + (cellW - dw) / 2;
+              const dy = y + (cellH - dh) / 2;
+
+              await addImageAsync(img.dataURL, dx, dy, dw, dh);
+
+              if (showG) {
+                doc.setDrawColor(100);
+                doc.rect(x, y, cellW, cellH);
+              }
+              i++;
+            }
+          }
+        }
+      } else {
+        const wpx = fixedW;
+        const hpx = fixedH;
+        const colsPerPage = Math.floor((a4w - 2 * margin + spacing) / (wpx + spacing));
+        const rowsPerPage = Math.floor((a4h - 2 * margin + spacing) / (hpx + spacing));
+        const imagesPerPage = colsPerPage * rowsPerPage;
+        let i = 0;
+        while (i < highResImages.length) {
+          if (i > 0) doc.addPage();
+          const pageImages = highResImages.slice(i, i + imagesPerPage);
+          const totalCols = Math.min(colsPerPage, pageImages.length);
+          const totalRows = Math.ceil(pageImages.length / totalCols);
+          const usedWidth = totalCols * wpx + (totalCols - 1) * spacing;
+          const usedHeight = totalRows * hpx + (totalRows - 1) * spacing;
+          const offsetX = margin + ((a4w - 2 * margin - usedWidth) / 2);
+          const offsetY = margin + ((a4h - 2 * margin - usedHeight) / 2);
+          for (let index = 0; index < pageImages.length; index++) {
+            const imgData = pageImages[index];
+            const col = index % totalCols;
+            const row = Math.floor(index / totalCols);
+            const x = offsetX + col * (wpx + spacing);
+            const y = offsetY + row * (hpx + spacing);
+
+            let dw = wpx;
+            let dh = hpx;
+
+            const ar = imgData.w / imgData.h;
+            const boxAr = wpx / hpx;
+
+            if (!stretch) {
+              if (ar > boxAr) dh = dw / ar;
+              else dw = dh * ar;
+            }
+
+            const dx = x + (wpx - dw) / 2;
+            const dy = y + (hpx - dh) / 2;
+
+            await addImageAsync(imgData.dataURL, dx, dy, dw, dh);
+
+            if (showG) {
+              doc.setDrawColor(100);
+              doc.rect(x, y, wpx, hpx);
+            }
+          }
+          i += imagesPerPage;
+        }
+      }
+      doc.save('output.pdf');
+    });
+
+    document.getElementById('prevPage').addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage--;
+        scheduleDrawPreview();
+      }
+    });
+
+    document.getElementById('nextPage').addEventListener('click', () => {
+      if (currentPage < totalPages) {
+        currentPage++;
+        scheduleDrawPreview();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Editor de Imagem</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="container">
+  <div class="panel">
+    <h1>Editor de Imagem</h1>
+
+    <div class="controls">
+      <div>
+        <label>Carregar imagem ou PDF</label>
+        <input id="fileInput" type="file" accept="image/*,application/pdf" />
+        <div class="hint">Clique para escolher uma imagem ou PDF para edição.</div>
+      </div>
+
+      <div>
+        <label>Recortar (arraste na imagem para selecionar)</label>
+        <div class="row">
+          <button id="commitCrop" class="btn small">Cortar</button>
+          <button id="cancelSel" class="btn ghost small">Cancelar</button>
+          <div style="flex:1"></div>
+          <div class="labelPill" id="selSize">—</div>
+        </div>
+      </div>
+
+      <div>
+        <label>Redimensionar (cm)</label>
+        <div class="split">
+          <input id="cmW" type="number" step="0.1" placeholder="largura (cm)" />
+          <input id="cmH" type="number" step="0.1" placeholder="altura (cm)" />
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div style="flex:1">
+            <label style="font-size:12px;color:var(--muted);margin-bottom:6px;">DPI</label>
+            <input id="dpiInput" type="number" value="96" />
+          </div>
+          <div style="width:120px">
+            <label style="font-size:12px;color:var(--muted);margin-bottom:6px;">Unidade</label>
+            <input type="text" value="cm" disabled style="text-align:center" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px;justify-content:flex-start;">
+          <button id="resizeBtn" class="btn small">Redimensionar</button>
+          <label style="margin-left:6px;font-size:13px;">
+            <input id="keepAspect" type="checkbox" checked /> Manter proporção
+          </label>
+        </div>
+        <div class="hint">Defina DPI e dimensões; ao mudar qualquer valor o botão é realçado.</div>
+      </div>
+
+      <div>
+        <label>Rotacionar & Inverter</label>
+        <div class="row">
+          <button id="rotLeft" class="btn ghost small">⟲ 90°</button>
+          <button id="rotRight" class="btn ghost small">⟳ 90°</button>
+          <button id="flipH" class="btn ghost small">Inverter H</button>
+          <button id="flipV" class="btn ghost small">Inverter V</button>
+        </div>
+        <div class="hint">Uso confiável: a inversão foi corrigida para não gerar imagem negra.</div>
+      </div>
+
+      <div>
+        <label>Ajustes avançados (pré-visualização ao vivo)</label>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Ajuste e depois clique em <strong>Aplicar</strong> para confirmar as alterações.</div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Br</div>
+          <input id="brightness" type="range" min="-100" max="100" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="bVal">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Ct</div>
+          <input id="contrast" type="range" min="-100" max="100" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="cVal">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Sat</div>
+          <input id="saturation" type="range" min="-100" max="100" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="sVal">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Mat</div>
+          <input id="hue" type="range" min="-180" max="180" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="hVal">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Temp</div>
+          <input id="temp" type="range" min="-100" max="100" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="tVal">0</div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+          <div style="width:36px;font-size:13px;color:var(--muted)">Exp</div>
+          <input id="exposure" type="range" min="-200" max="200" value="0" />
+          <div style="width:36px;text-align:right;color:var(--muted)" id="eVal">0</div>
+        </div>
+
+        <div class="row" style="margin-top:6px;">
+          <button id="applyFilters" class="btn small">Aplicar</button>
+          <button id="resetFilters" class="btn ghost small">Repor</button>
+          <div style="flex:1"></div>
+          <div class="labelPill">Pré-visualização não destrutiva</div>
+        </div>
+      </div>
+
+      <div>
+        <label>Exportar</label>
+        <div class="row">
+          <button id="downloadBtn" class="btn">Descarregar PNG</button>
+          <button id="exportPdfBtn" class="btn">Descarregar PDF</button>
+          <button id="resetAll" class="btn ghost">Repor Imagem</button>
+        </div>
+        <div class="hint">A imagem exportada corresponde à pré-visualização actual (inclui filtros).</div>
+      </div>
+
+      <div class="footer">Funciona inteiramente no seu navegador — as imagens não são enviadas para servidores.</div>
+    </div>
+  </div>
+
+  <div class="canvasWrap panel" id="canvasPanel">
+    <div style="width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <div class="accentSmall">Pré-visualização</div>
+      <div style="font-size:13px;color:var(--muted)" id="imgInfo">Nenhuma imagem carregada</div>
+    </div>
+
+    <div style="width:100%;display:flex;justify-content:center;">
+      <div id="canvasHolder" style="position:relative;max-width:100%;display:inline-block;">
+        <canvas id="editorCanvas"></canvas>
+        <div id="selOverlay" class="overlay" style="display:none">
+          <div class="handle nw"></div>
+          <div class="handle ne"></div>
+          <div class="handle sw"></div>
+          <div class="handle se"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta" id="canvasMeta" style="margin-top:12px">Canvas: —</div>
+  </div>
+</div>
+
+<!-- PDF.js from Mozilla for PDF loading -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+<script>
+(function(){
+  const fileInput = document.getElementById('fileInput');
+  const canvas = document.getElementById('editorCanvas');
+  const canvasHolder = document.getElementById('canvasHolder');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const selOverlay = document.getElementById('selOverlay');
+  const selSize = document.getElementById('selSize');
+  const imgInfo = document.getElementById('imgInfo');
+  const canvasMeta = document.getElementById('canvasMeta');
+
+  const commitCrop = document.getElementById('commitCrop');
+  const cancelSel = document.getElementById('cancelSel');
+  const cmW = document.getElementById('cmW');
+  const cmH = document.getElementById('cmH');
+  const dpiInput = document.getElementById('dpiInput');
+  const resizeBtn = document.getElementById('resizeBtn');
+  const keepAspect = document.getElementById('keepAspect');
+
+  const rotLeft = document.getElementById('rotLeft');
+  const rotRight = document.getElementById('rotRight');
+  const flipH = document.getElementById('flipH');
+  const flipV = document.getElementById('flipV');
+
+  const brightness = document.getElementById('brightness');
+  const contrast = document.getElementById('contrast');
+  const saturation = document.getElementById('saturation');
+  const hue = document.getElementById('hue');
+  const temp = document.getElementById('temp');
+  const exposure = document.getElementById('exposure');
+
+  const bVal = document.getElementById('bVal');
+  const cVal = document.getElementById('cVal');
+  const sVal = document.getElementById('sVal');
+  const hVal = document.getElementById('hVal');
+  const tVal = document.getElementById('tVal');
+  const eVal = document.getElementById('eVal');
+
+  const applyFilters = document.getElementById('applyFilters');
+  const resetFilters = document.getElementById('resetFilters');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const resetAll = document.getElementById('resetAll');
+  const exportPdfBtn = document.getElementById('exportPdfBtn');
+
+  // State
+  let originalImage = null;
+  let originalOff = null;
+  let selection = null;
+  let isSelecting = false;
+  let selectStart = null;
+  let aspect = 1;
+  let isPdfLoaded = false;
+  let pdfDoc = null;
+  let pdfPageNum = 1;
+
+  // Handles
+  let isDraggingHandle = false;
+  let currentHandle = null;
+  let dragStart = null;
+  let startSelection = null;
+
+  function createCanvas(w,h){ const c=document.createElement('canvas'); c.width=w;c.height=h; return c; }
+  function clamp(v,m=0,M=255){ return Math.max(m, Math.min(M, Math.round(v))); }
+  function updateMeta(){ canvasMeta.textContent = `Canvas: ${canvas.width} × ${canvas.height}`; }
+  function resetOverlay(){ selection=null; selOverlay.style.display='none'; selSize.textContent='—'; }
+
+  function updateImgInfo(){
+    if(!originalOff) { imgInfo.textContent='Nenhuma imagem carregada'; return; }
+    imgInfo.textContent = `Imagem: ${originalOff.width}×${originalOff.height}`;
+  }
+
+  // Realçar botão "Redimensionar" ao mudar medidas/DPI
+  function highlightResize() {
+    resizeBtn.style.background = 'linear-gradient(90deg, var(--accent), var(--accent-2))';
+    resizeBtn.style.boxShadow = '0 0 10px rgba(124,58,237,0.7)';
+    resizeBtn.style.transition = 'all 0.25s ease';
+    setTimeout(() => {
+      resizeBtn.style.boxShadow = '';
+    }, 800);
+  }
+
+  [cmW, cmH, dpiInput].forEach(el => {
+    el.addEventListener('input', highlightResize);
+  });
+
+  // Load Image or PDF file
+  fileInput.addEventListener('change', async (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+
+    if(file.type === 'application/pdf'){
+      const fileReader = new FileReader();
+      fileReader.onload = async function() {
+        const typedarray = new Uint8Array(this.result);
+        pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+        if(pdfDoc.numPages > 1){
+          let pageNumInput = prompt(`PDF multi-páginas detectado (${pdfDoc.numPages} páginas). Indique o número da página para importar (1 - ${pdfDoc.numPages}):`, "1");
+          let pageNum = parseInt(pageNumInput);
+          if(isNaN(pageNum) || pageNum < 1 || pageNum > pdfDoc.numPages) pageNum = 1;
+          pdfPageNum = pageNum;
+        } else {
+          pdfPageNum = 1;
+        }
+        const page = await pdfDoc.getPage(pdfPageNum);
+        const viewport = page.getViewport({ scale: 1 });
+        const renderCanvas = createCanvas(viewport.width, viewport.height);
+        const renderCtx = renderCanvas.getContext('2d');
+        const renderContext = { canvasContext: renderCtx, viewport: viewport };
+        await page.render(renderContext).promise;
+
+        originalOff = renderCanvas;
+        aspect = viewport.width / viewport.height;
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        ctx.drawImage(originalOff,0,0);
+        resetOverlay();
+        updateImgInfo();
+        updateMeta();
+        isPdfLoaded = true;
+        originalImage = renderCanvas;
+
+        const dpi = parseInt(dpiInput.value) || 96;
+        cmW.value = (originalOff.width * 2.54 / dpi).toFixed(1);
+        cmH.value = (originalOff.height * 2.54 / dpi).toFixed(1);
+      };
+      fileReader.readAsArrayBuffer(file);
+
+    } else if(file.type.startsWith('image/')){
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        originalImage = img;
+        originalOff = createCanvas(img.width, img.height);
+        const octx = originalOff.getContext('2d');
+        octx.drawImage(img,0,0);
+        aspect = img.width / img.height;
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(originalOff,0,0);
+        resetOverlay();
+        updateImgInfo();
+        updateMeta();
+        const dpi = parseInt(dpiInput.value) || 96;
+        cmW.value = (img.width * 2.54 / dpi).toFixed(1);
+        cmH.value = (img.height * 2.54 / dpi).toFixed(1);
+        URL.revokeObjectURL(url);
+        isPdfLoaded = false;
+      };
+      img.onerror = () => { alert('Falha ao carregar imagem.'); URL.revokeObjectURL(url); };
+      img.src = url;
+    } else {
+      alert('Formato de arquivo não suportado. Use imagem ou PDF.');
+    }
+  });
+
+  // Convert client coords to canvas pixels
+  function clientToCanvas(e){
+    const r = canvas.getBoundingClientRect();
+    const x = Math.round((e.clientX - r.left) * (canvas.width / r.width));
+    const y = Math.round((e.clientY - r.top) * (canvas.height / r.height));
+    return {x,y,rect:r};
+  }
+
+  // Selection (Crop) + handles – agora no canvasHolder
+  canvasHolder.addEventListener('mousedown', (e)=>{
+    if(!originalOff) return;
+
+    const target = e.target;
+
+    // Drag handle
+    if(target.classList && target.classList.contains('handle')){
+      const handleClasses = ['nw','ne','sw','se'];
+      const found = handleClasses.find(h => target.classList.contains(h));
+      if(found && selection){
+        isDraggingHandle = true;
+        currentHandle = found;
+        dragStart = clientToCanvas(e);
+        startSelection = { x: selection.x, y: selection.y, w: selection.w, h: selection.h };
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // Nova seleção apenas se clicares no canvas
+    if(target === canvas){
+      isSelecting = true;
+      selectStart = clientToCanvas(e);
+      selection = { x: selectStart.x, y: selectStart.y, w:0, h:0 };
+      updateOverlay();
+    }
+  });
+
+  window.addEventListener('mousemove', (e)=>{
+    if(isDraggingHandle && selection && startSelection && dragStart){
+      const p = clientToCanvas(e);
+      const dx = p.x - dragStart.x;
+      const dy = p.y - dragStart.y;
+
+      let x = startSelection.x;
+      let y = startSelection.y;
+      let w = startSelection.w;
+      let h = startSelection.h;
+
+      if(currentHandle === 'nw'){
+        x = startSelection.x + dx;
+        y = startSelection.y + dy;
+        w = startSelection.w - dx;
+        h = startSelection.h - dy;
+      } else if(currentHandle === 'ne'){
+        y = startSelection.y + dy;
+        w = startSelection.w + dx;
+        h = startSelection.h - dy;
+      } else if(currentHandle === 'sw'){
+        x = startSelection.x + dx;
+        w = startSelection.w - dx;
+        h = startSelection.h + dy;
+      } else if(currentHandle === 'se'){
+        w = startSelection.w + dx;
+        h = startSelection.h + dy;
+      }
+
+      const x2 = x + w;
+      const y2 = y + h;
+      const nx = Math.max(0, Math.min(x, x2));
+      const ny = Math.max(0, Math.min(y, y2));
+      const nw = Math.abs(x2 - x);
+      const nh = Math.abs(y2 - y);
+
+      selection = { x: nx, y: ny, w: nw, h: nh };
+      updateOverlay();
+      return;
+    }
+
+    if(!isSelecting || !selectStart) return;
+    const p = clientToCanvas(e);
+    const sx = Math.min(selectStart.x, p.x);
+    const sy = Math.min(selectStart.y, p.y);
+    const w = Math.abs(p.x - selectStart.x);
+    const h = Math.abs(p.y - selectStart.y);
+    selection = { x: sx, y: sy, w, h };
+    updateOverlay();
+  });
+
+  window.addEventListener('mouseup', ()=>{
+    if(isDraggingHandle){
+      isDraggingHandle = false;
+      currentHandle = null;
+      dragStart = null;
+      startSelection = null;
+    }
+    if(!isSelecting) return;
+    isSelecting = false; selectStart = null;
+    if(!selection || selection.w<=0 || selection.h<=0) resetOverlay();
+  });
+
+  function updateOverlay(){
+    if(!selection || selection.w<=0 || selection.h<=0){
+      selOverlay.style.display='none';
+      selSize.textContent='—';
+      return;
+    }
+    const holderRect = canvas.getBoundingClientRect();
+    const left = (selection.x / canvas.width) * holderRect.width;
+    const top = (selection.y / canvas.height) * holderRect.height;
+    const width = (selection.w / canvas.width) * holderRect.width;
+    const height = (selection.h / canvas.height) * holderRect.height;
+    selOverlay.style.display='block';
+    selOverlay.style.left = left + 'px';
+    selOverlay.style.top = top + 'px';
+    selOverlay.style.width = Math.max(2,width) + 'px';
+    selOverlay.style.height = Math.max(2,height) + 'px';
+    selSize.textContent = `${selection.w}×${selection.h}`;
+  }
+
+  commitCrop.addEventListener('click', ()=>{
+    if(!originalOff || !selection || selection.w<=0 || selection.h<=0) return;
+    const tmp = createCanvas(selection.w, selection.h);
+    tmp.getContext('2d').drawImage(originalOff, selection.x, selection.y, selection.w, selection.h, 0,0, selection.w, selection.h);
+    originalOff = tmp;
+    canvas.width = originalOff.width; canvas.height = originalOff.height;
+    ctx.drawImage(originalOff,0,0);
+    resetOverlay(); updateImgInfo(); updateMeta();
+    aspect = originalOff.width / originalOff.height;
+  });
+
+  cancelSel.addEventListener('click', ()=> resetOverlay() );
+
+  // Redimensionar (cm -> px com DPI actual)
+  resizeBtn.addEventListener('click', ()=>{
+    if(!originalOff) return;
+    const dpi = parseInt(dpiInput.value) || 96;
+    const wcm = parseFloat(cmW.value);
+    const hcm = parseFloat(cmH.value);
+    if(!wcm || !hcm || wcm <= 0 || hcm <= 0) return alert('Dimensões inválidas.');
+
+    const newW = Math.max(1, Math.round(wcm * dpi / 2.54));
+    const newH = Math.max(1, Math.round(hcm * dpi / 2.54));
+
+    const tmp = createCanvas(newW, newH);
+    tmp.getContext('2d').drawImage(originalOff, 0,0, originalOff.width, originalOff.height, 0,0, newW, newH);
+    originalOff = tmp;
+    canvas.width = newW; canvas.height = newH;
+    ctx.drawImage(originalOff,0,0);
+    resetOverlay(); updateImgInfo(); updateMeta();
+    aspect = originalOff.width / originalOff.height;
+  });
+
+  cmW.addEventListener('input', ()=>{
+    if(!originalOff) return;
+    if(keepAspect.checked){
+      const wcm = parseFloat(cmW.value);
+      if(!wcm || wcm <= 0) return;
+      const newHcm = (wcm / aspect);
+      cmH.value = newHcm.toFixed(1);
+    }
+  });
+  cmH.addEventListener('input', ()=>{
+    if(!originalOff) return;
+    if(keepAspect.checked){
+      const hcm = parseFloat(cmH.value);
+      if(!hcm || hcm <= 0) return;
+      const newWcm = hcm * aspect;
+      cmW.value = newWcm.toFixed(1);
+    }
+  });
+
+  // Rotação e inversão
+  rotLeft.addEventListener('click', ()=> rotateCommit(-90));
+  rotRight.addEventListener('click', ()=> rotateCommit(90));
+  flipH.addEventListener('click', ()=> flipCommit(true,false));
+  flipV.addEventListener('click', ()=> flipCommit(false,true));
+
+  function rotateCommit(deg){
+    if(!originalOff) return;
+    const angle = deg * Math.PI / 180;
+    const w = originalOff.width, h = originalOff.height;
+    const newW = Math.abs(Math.round(w * Math.cos(angle))) + Math.abs(Math.round(h * Math.sin(angle)));
+    const newH = Math.abs(Math.round(w * Math.sin(angle))) + Math.abs(Math.round(h * Math.cos(angle)));
+    const tmp = createCanvas(newW, newH);
+    const tctx = tmp.getContext('2d');
+    tctx.translate(newW/2, newH/2);
+    tctx.rotate(angle);
+    tctx.drawImage(originalOff, -w/2, -h/2);
+    originalOff = tmp;
+    canvas.width = newW; canvas.height = newH;
+    ctx.drawImage(originalOff,0,0);
+    resetOverlay(); updateImgInfo(); updateMeta();
+    aspect = originalOff.width / originalOff.height;
+  }
+
+  function flipCommit(horiz, vert){
+    if(!originalOff) return;
+    const w = originalOff.width, h = originalOff.height;
+    const tmp = createCanvas(w,h);
+    const tctx = tmp.getContext('2d');
+    tctx.save();
+    tctx.translate(horiz ? w : 0, vert ? h : 0);
+    tctx.scale(horiz ? -1 : 1, vert ? -1 : 1);
+    tctx.drawImage(originalOff, 0, 0);
+    tctx.restore();
+    originalOff = tmp;
+    canvas.width = w; canvas.height = h;
+    ctx.drawImage(originalOff,0,0);
+    resetOverlay(); updateImgInfo(); updateMeta();
+  }
+
+  // Ajustes: pré-visualização
+  function drawPreview(){
+    if(!originalOff) return;
+    ctx.drawImage(originalOff,0,0);
+    const w = canvas.width, h = canvas.height;
+    let imageData = ctx.getImageData(0,0,w,h);
+    let data = imageData.data;
+
+    const b = parseInt(brightness.value) / 100;
+    const c = parseInt(contrast.value) / 100;
+    const s = parseInt(saturation.value) / 100;
+    const hueDeg = parseInt(hue.value);
+    const tempVal = parseInt(temp.value) / 100;
+    const expo = parseInt(exposure.value) / 100;
+
+    const contrastFactor = (259 * (c * 255 + 255)) / (255 * (259 - c * 255));
+    const exposureStops = Math.pow(2, expo);
+
+    for(let i=0;i<data.length;i+=4){
+      let r = data[i], g = data[i+1], bch = data[i+2];
+      r = r * exposureStops + tempVal * 30 + b * 255;
+      g = g * exposureStops + tempVal * 30 + b * 255;
+      bch = bch * exposureStops - tempVal * 30 + b * 255;
+      r = contrastFactor * (r - 128) + 128;
+      g = contrastFactor * (g - 128) + 128;
+      bch = contrastFactor * (bch - 128) + 128;
+      let rn = clamp(r)/255, gn = clamp(g)/255, bn = clamp(bch)/255;
+      const max = Math.max(rn,gn,bn), min = Math.min(rn,gn,bn);
+      let l = (max+min)/2;
+      let s0 = 0, h0 = 0;
+      if(max !== min){
+        const d = max - min;
+        s0 = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch(max){
+          case rn: h0 = (gn - bn) / d + (gn < bn ? 6 : 0); break;
+          case gn: h0 = (bn - rn) / d + 2; break;
+          case bn: h0 = (rn - gn) / d + 4; break;
+        }
+        h0 /= 6;
+      }
+      h0 = (h0 + hueDeg/360) % 1; if(h0 < 0) h0 += 1;
+      s0 = Math.max(0, Math.min(1, s0 * (1 + s)));
+      let r1,g1,b1;
+      if(s0 === 0){
+        r1 = g1 = b1 = l;
+      } else {
+        function hue2rgb(p,q,t){
+          if(t<0) t+=1;
+          if(t>1) t-=1;
+          if(t<1/6) return p + (q-p)*6*t;
+          if(t<1/2) return q;
+          if(t<2/3) return p + (q-p)*(2/3 - t)*6;
+          return p;
+        }
+        const q = l < 0.5 ? l * (1 + s0) : l + s0 - l * s0;
+        const p = 2 * l - q;
+        r1 = hue2rgb(p,q,h0 + 1/3);
+        g1 = hue2rgb(p,q,h0);
+        b1 = hue2rgb(p,q,h0 - 1/3);
+      }
+      data[i]   = clamp(r1 * 255);
+      data[i+1] = clamp(g1 * 255);
+      data[i+2] = clamp(b1 * 255);
+    }
+    ctx.putImageData(imageData,0,0);
+  }
+
+  [brightness, contrast, saturation, hue, temp, exposure].forEach(el => el.addEventListener('input', ()=>{
+    bVal.textContent = brightness.value;
+    cVal.textContent = contrast.value;
+    sVal.textContent = saturation.value;
+    hVal.textContent = hue.value;
+    tVal.textContent = temp.value;
+    eVal.textContent = exposure.value;
+    drawPreview();
+  }));
+
+  applyFilters.addEventListener('click', ()=>{
+    if(!originalOff) return;
+    const tmp = createCanvas(canvas.width, canvas.height);
+    tmp.getContext('2d').drawImage(canvas,0,0);
+    originalOff = tmp;
+    brightness.value=0; contrast.value=0; saturation.value=0; hue.value=0; temp.value=0; exposure.value=0;
+    bVal.textContent='0'; cVal.textContent='0'; sVal.textContent='0'; hVal.textContent='0'; tVal.textContent='0'; eVal.textContent='0';
+    ctx.drawImage(originalOff,0,0);
+    resetOverlay(); updateImgInfo(); updateMeta();
+    aspect = originalOff.width / originalOff.height;
+  });
+
+  resetFilters.addEventListener('click', ()=>{
+    if(!originalOff) return;
+    brightness.value=0; contrast.value=0; saturation.value=0; hue.value=0; temp.value=0; exposure.value=0;
+    bVal.textContent='0'; cVal.textContent='0'; sVal.textContent='0'; hVal.textContent='0'; tVal.textContent='0'; eVal.textContent='0';
+    ctx.drawImage(originalOff,0,0);
+  });
+
+  // Download PNG
+  downloadBtn.addEventListener('click', ()=>{
+    if(!originalOff) return;
+    const tmp = createCanvas(canvas.width, canvas.height);
+    tmp.getContext('2d').drawImage(canvas,0,0);
+    const link = document.createElement('a');
+    link.download = 'imagem-editada.png';
+    link.href = tmp.toDataURL('image/png');
+    link.click();
+  });
+
+  // Reset All
+  resetAll.addEventListener('click', ()=>{
+    if(!originalImage) return;
+    if(isPdfLoaded){
+      originalOff = originalImage;
+      canvas.width = originalOff.width;
+      canvas.height = originalOff.height;
+      ctx.drawImage(originalOff,0,0);
+      resetOverlay(); updateImgInfo(); updateMeta();
+      aspect = originalOff.width / originalOff.height;
+    } else {
+      originalOff = createCanvas(originalImage.width, originalImage.height);
+      originalOff.getContext('2d').drawImage(originalImage, 0, 0);
+      canvas.width = originalOff.width;
+      canvas.height = originalOff.height;
+      ctx.drawImage(originalOff, 0, 0);
+      resetOverlay(); updateImgInfo(); updateMeta();
+      aspect = originalOff.width / originalOff.height;
+    }
+    const dpi = parseInt(dpiInput.value) || 96;
+    brightness.value=0; contrast.value=0; saturation.value=0; hue.value=0; temp.value=0; exposure.value=0;
+    bVal.textContent='0'; cVal.textContent='0'; sVal.textContent='0'; hVal.textContent='0'; tVal.textContent='0'; eVal.textContent='0';
+  });
+
+  dpiInput.addEventListener('change', ()=>{
+    // Mantém medidas em cm
+  });
+
+  // Export PDF usando directamente cmW/cmH
+  exportPdfBtn.addEventListener('click', ()=>{
+    if(!originalOff) return;
+    if(!window.jspdf){
+      const script = document.createElement('script');
+      script.onload = generatePdf;
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+      document.head.appendChild(script);
+    } else {
+      generatePdf();
+    }
+  });
+
+  function generatePdf(){
+    const { jsPDF } = window.jspdf;
+
+    const wcm = parseFloat(cmW.value) || 10;
+    const hcm = parseFloat(cmH.value) || 10;
+
+    const orientation = wcm > hcm ? 'landscape' : 'portrait';
+
+    const pdf = new jsPDF({
+      unit: 'cm',
+      format: [wcm, hcm],
+      orientation: orientation
+    });
+
+    const imgData = canvas.toDataURL('image/png');
+    pdf.addImage(imgData, 'PNG', 0, 0, wcm, hcm);
+    pdf.save('imagem-editada.pdf');
+  }
+
+  // Resize overlay on window resize
+  window.addEventListener('resize', ()=>{ if(selection) updateOverlay(); updateMeta(); });
+
+  // Escape key resets selection
+  window.addEventListener('keydown', (e)=>{ if(e.key==='Escape') resetOverlay(); });
+
+})();
+</script>
+</body>
+</html>

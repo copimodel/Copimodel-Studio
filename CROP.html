@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crop Tool</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">✂</div>
+    <h1>Crop<span>.</span></h1>
+  </div>
+  <div class="header-actions">
+    <label class="btn btn-primary" for="fileInput">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Adicionar imagens
+    </label>
+    <button class="btn btn-success" id="downloadAllBtn" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exportar todos
+    </button>
+    <button class="btn btn-danger" id="clearSelectionBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      Limpar
+    </button>
+  </div>
+</header>
+
+<input type="file" id="fileInput" accept="image/*,.pdf" multiple />
+
+<!-- Progress bar -->
+<div id="progressWrap">
+  <span id="progressLabel">Carregando…</span>
+  <progress id="progressBar" value="0" max="100"></progress>
+</div>
+
+<!-- Empty state -->
+<div id="emptyState">
+  <div class="drop-zone" id="dropZone">
+    <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+    <div class="drop-title">Arraste ficheiros ou clique para selecionar</div>
+    <div class="drop-sub">JPG, PNG, WEBP, AVIF, PDF</div>
+  </div>
+</div>
+
+<!-- Main content -->
+<div id="mainContent">
+  <div id="statusBar">
+    <span class="stat">Imagens: <span class="stat-val" id="statImages">0</span></span>
+    <span class="stat">Crops ativos: <span class="stat-val" id="statCrops">0</span></span>
+  </div>
+  <div id="imagesContainer"></div>
+</div>
+
+<!-- PDF Page selector modal -->
+<div class="modal-overlay" id="pageSelectorModal">
+  <div class="modal-box">
+    <h2>Selecionar páginas do PDF</h2>
+    <p>Escolha quais páginas deseja importar para recorte</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="selectAllPagesBtn">Selecionar todas</button>
+      <span id="pageSelCount" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">0 selecionadas</span>
+    </div>
+    <div id="pagesForm"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="pagesCancelBtn">Cancelar</button>
+      <button class="btn btn-primary" id="pagesConfirmBtn" disabled>Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.14.305/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const fileInput       = document.getElementById('fileInput');
+const imagesContainer = document.getElementById('imagesContainer');
+const downloadAllBtn  = document.getElementById('downloadAllBtn');
+const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+const pageSelectorModal = document.getElementById('pageSelectorModal');
+const pagesForm       = document.getElementById('pagesForm');
+const pagesConfirmBtn = document.getElementById('pagesConfirmBtn');
+const pagesCancelBtn  = document.getElementById('pagesCancelBtn');
+const selectAllPagesBtn = document.getElementById('selectAllPagesBtn');
+const pageSelCount    = document.getElementById('pageSelCount');
+const emptyState      = document.getElementById('emptyState');
+const mainContent     = document.getElementById('mainContent');
+const statImages      = document.getElementById('statImages');
+const statCrops       = document.getElementById('statCrops');
+const progressWrap    = document.getElementById('progressWrap');
+const progressBar     = document.getElementById('progressBar');
+const progressLabel   = document.getElementById('progressLabel');
+const dropZone        = document.getElementById('dropZone');
+const toast           = document.getElementById('toast');
+
+let imagesData = [];
+let cardCount = 0;
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// ── Drop zone ──
+dropZone.addEventListener('click', () => fileInput.click());
+
+['dragenter','dragover'].forEach(ev => {
+  document.addEventListener(ev, e => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+});
+['dragleave','drop'].forEach(ev => {
+  document.addEventListener(ev, e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+  });
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  const files = Array.from(e.dataTransfer.files);
+  if (files.length) processFiles(files);
+});
+
+// ── File input ──
+fileInput.addEventListener('change', e => {
+  const files = Array.from(e.target.files);
+  if (files.length) processFiles(files);
+});
+
+// ── Clear ──
+clearSelectionBtn.addEventListener('click', () => {
+  imagesData = [];
+  cardCount = 0;
+  imagesContainer.innerHTML = '';
+  downloadAllBtn.disabled = true;
+  fileInput.value = '';
+  updateUI();
+});
+
+// ── State display ──
+function updateUI() {
+  const hasImages = imagesData.length > 0;
+  emptyState.style.display = hasImages ? 'none' : 'flex';
+  mainContent.style.display = hasImages ? 'flex' : 'none';
+  statImages.textContent = imagesData.length;
+  const cropsCount = imagesData.filter(d => Math.abs(d.crop.w) > 0 && Math.abs(d.crop.h) > 0).length;
+  statCrops.textContent = cropsCount;
+  downloadAllBtn.disabled = cropsCount === 0;
+}
+
+// ── Progress ──
+function showProgress(label) {
+  progressLabel.textContent = label;
+  progressBar.value = 0;
+  progressWrap.classList.add('visible');
+}
+function setProgress(val) { progressBar.value = val; }
+function hideProgress() { progressWrap.classList.remove('visible'); }
+
+// ── Process files ──
+async function processFiles(files) {
+  showProgress('Carregando…');
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    setProgress(Math.round((i / files.length) * 100));
+    progressLabel.textContent = `${i + 1} / ${files.length} — ${file.name}`;
+    if (file.type.startsWith('image/')) {
+      await loadImageFile(file);
+    } else if (file.type === 'application/pdf') {
+      const pages = await openPageSelectorModal(file);
+      if (pages && pages.length) await loadPdfPages(file, pages);
+    }
+  }
+  setProgress(100);
+  setTimeout(hideProgress, 400);
+  updateUI();
+  fileInput.value = '';
+}
+
+// ── Load image ──
+function loadImageFile(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => { addImageCard(img, file.name); resolve(); };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── PDF page selector ──
+function openPageSelectorModal(file) {
+  return new Promise(resolve => {
+    pagesForm.innerHTML = '';
+    pagesConfirmBtn.disabled = true;
+    pageSelCount.textContent = '0 selecionadas';
+    pageSelectorModal.classList.add('open');
+
+    let cancelResolve;
+    pagesCancelBtn.onclick = () => {
+      pageSelectorModal.classList.remove('open');
+      resolve([]);
+    };
+
+    const fileReader = new FileReader();
+    fileReader.onload = async function() {
+      const typedarray = new Uint8Array(this.result);
+      const pdf = await pdfjsLib.getDocument(typedarray).promise;
+      const checkboxes = [];
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const div = document.createElement('div');
+        div.className = 'page-item';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.id = 'pg-' + i; cb.name = 'pages'; cb.value = i;
+        div.appendChild(cb);
+
+        const canvas = document.createElement('canvas');
+        canvas.className = 'page-thumb';
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale: 0.18 });
+        canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        div.appendChild(canvas);
+
+        const lbl = document.createElement('label');
+        lbl.htmlFor = 'pg-' + i;
+        lbl.className = 'page-label';
+        lbl.textContent = 'Página ' + i;
+        div.appendChild(lbl);
+
+        div.addEventListener('click', e => {
+          if (e.target !== cb) cb.checked = !cb.checked;
+          div.classList.toggle('selected', cb.checked);
+          updateCount();
+        });
+        cb.addEventListener('change', () => {
+          div.classList.toggle('selected', cb.checked);
+          updateCount();
+        });
+
+        pagesForm.appendChild(div);
+        checkboxes.push(cb);
+      }
+
+      function updateCount() {
+        const sel = checkboxes.filter(c => c.checked).length;
+        pagesConfirmBtn.disabled = sel === 0;
+        pageSelCount.textContent = `${sel} selecionadas`;
+        const all = sel === checkboxes.length;
+        selectAllPagesBtn.textContent = all ? 'Desmarcar todas' : 'Selecionar todas';
+      }
+
+      selectAllPagesBtn.onclick = () => {
+        const allChecked = checkboxes.every(c => c.checked);
+        checkboxes.forEach(c => { c.checked = !allChecked; });
+        pagesForm.querySelectorAll('.page-item').forEach((d, idx) => {
+          d.classList.toggle('selected', checkboxes[idx].checked);
+        });
+        updateCount();
+      };
+
+      pagesConfirmBtn.onclick = () => {
+        const pages = checkboxes.filter(c => c.checked).map(c => parseInt(c.value));
+        pageSelectorModal.classList.remove('open');
+        resolve(pages);
+      };
+
+      updateCount();
+    };
+    fileReader.readAsArrayBuffer(file);
+  });
+}
+
+// ── Load PDF pages ──
+async function loadPdfPages(file, pages) {
+  const fileReader = new FileReader();
+  return new Promise(resolve => {
+    fileReader.onload = async function() {
+      const pdf = await pdfjsLib.getDocument(new Uint8Array(this.result)).promise;
+      for (const pageNum of pages) {
+        const page = await pdf.getPage(pageNum);
+        const vp = page.getViewport({ scale: 2.5 });
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        const img = new Image();
+        img.src = canvas.toDataURL();
+        await new Promise(r => { img.onload = () => { addImageCard(img, `PDF p.${pageNum}`); r(); }; });
+      }
+      resolve();
+    };
+    fileReader.readAsArrayBuffer(file);
+  });
+}
+
+// ── Add image card ──
+function addImageCard(img, filename) {
+  cardCount++;
+  const num = cardCount;
+
+  const card = document.createElement('div');
+  card.className = 'imageCard';
+
+  // Header
+  const cardHeader = document.createElement('div');
+  cardHeader.className = 'card-header';
+
+  // Calculate display scale first — upscale tiny images, cap huge ones
+  const MIN_DISPLAY = 600;
+  const MAX_DISPLAY = 1400;
+  const nativeMax = Math.max(img.width, img.height);
+  let displayScale = 1;
+  if (nativeMax < MIN_DISPLAY) displayScale = MIN_DISPLAY / nativeMax;
+  else if (nativeMax > MAX_DISPLAY) displayScale = MAX_DISPLAY / nativeMax;
+  const displayW = Math.round(img.width  * displayScale);
+  const displayH = Math.round(img.height * displayScale);
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'card-title';
+  const scaleLabel = displayScale !== 1
+    ? `<span style="color:var(--accent);font-size:10px;font-weight:600;background:rgba(200,0,26,0.07);padding:2px 7px;border-radius:4px;border:1px solid rgba(200,0,26,0.2);">${displayScale > 1 ? '↑' : '↓'}${Math.round(displayScale * 100)}%</span>`
+    : '';
+  titleEl.innerHTML = `<span class="card-num">${num}</span><span>${filename || 'Imagem ' + num}</span><span class="card-dim">${img.width} × ${img.height}</span>${scaleLabel}`;
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'card-actions';
+
+  const clearCropBtn = document.createElement('button');
+  clearCropBtn.className = 'btn btn-ghost';
+  clearCropBtn.style.fontSize = '12px';
+  clearCropBtn.style.padding = '6px 10px';
+  clearCropBtn.textContent = 'Limpar corte';
+  clearCropBtn.disabled = true;
+
+  const removeBtn = document.createElement('button');
+  removeBtn.className = 'btn btn-danger';
+  removeBtn.style.fontSize = '12px';
+  removeBtn.style.padding = '6px 10px';
+  removeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Remover`;
+
+  actionsEl.appendChild(clearCropBtn);
+  actionsEl.appendChild(removeBtn);
+  cardHeader.appendChild(titleEl);
+  cardHeader.appendChild(actionsEl);
+
+  // Body
+  const cardBody = document.createElement('div');
+  cardBody.className = 'card-body';
+
+  // Canvas area
+  const canvasArea = document.createElement('div');
+  canvasArea.className = 'canvas-area';
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width  = displayW;
+  canvas.height = displayH;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, displayW, displayH);
+  canvasArea.appendChild(canvas);
+
+  // Preview panel
+  const previewPanel = document.createElement('div');
+  previewPanel.className = 'preview-panel';
+  previewPanel.innerHTML = `<div class="preview-panel-header">PREVIEW DO CORTE</div>`;
+
+  const previewInner = document.createElement('div');
+  previewInner.className = 'preview-inner';
+
+  const previewWrap = document.createElement('div');
+  previewWrap.className = 'preview-img-wrap empty';
+  previewWrap.innerHTML = `<span>✂️</span><p>Clique e arraste na imagem para selecionar</p>`;
+
+  const previewImg = document.createElement('img');
+  previewWrap.appendChild(previewImg);
+
+  const cropInfoEl = document.createElement('div');
+  cropInfoEl.className = 'crop-info';
+  cropInfoEl.innerHTML = `
+    <div class="ci-row"><span class="ci-label">X</span><span class="ci-val" id="ci-x-${num}">—</span></div>
+    <div class="ci-row"><span class="ci-label">Y</span><span class="ci-val" id="ci-y-${num}">—</span></div>
+    <div class="ci-row"><span class="ci-label">Largura</span><span class="ci-val" id="ci-w-${num}">—</span></div>
+    <div class="ci-row"><span class="ci-label">Altura</span><span class="ci-val" id="ci-h-${num}">—</span></div>
+  `;
+
+  const saveBtn = document.createElement('button');
+  saveBtn.className = 'btn btn-primary preview-save-btn';
+  saveBtn.textContent = 'Salvar corte';
+  saveBtn.disabled = true;
+
+  previewInner.appendChild(previewWrap);
+  previewInner.appendChild(cropInfoEl);
+  previewInner.appendChild(saveBtn);
+  previewPanel.appendChild(previewInner);
+
+  cardBody.appendChild(canvasArea);
+  cardBody.appendChild(previewPanel);
+  card.appendChild(cardHeader);
+  card.appendChild(cardBody);
+  imagesContainer.appendChild(card);
+
+  const imageData = {
+    img, canvas, ctx, card,
+    preview: previewImg, previewWrap, cropInfoEl, saveBtn, clearCropBtn,
+    crop: { x: 0, y: 0, w: 0, h: 0 },
+    dragging: false, startX: 0, startY: 0,
+    animId: null, num,
+    displayScale // multiply display coords by this to get native coords
+  };
+  imagesData.push(imageData);
+
+  // ── Pointer events (mouse + touch) ──
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  // Returns which corner handle the point is near, or null.
+  // corners: 'tl','tr','bl','br'
+  const HANDLE_RADIUS = 12; // px in canvas space
+  function getCornerHit(px, py) {
+    const { crop } = imageData;
+    const w = Math.abs(crop.w), h = Math.abs(crop.h);
+    if (w < 4 || h < 4) return null;
+    const x = crop.w < 0 ? crop.x + crop.w : crop.x;
+    const y = crop.h < 0 ? crop.y + crop.h : crop.y;
+    const corners = { tl:[x,y], tr:[x+w,y], bl:[x,y+h], br:[x+w,y+h] };
+    for (const [name,[cx,cy]] of Object.entries(corners)) {
+      if (Math.abs(px - cx) <= HANDLE_RADIUS && Math.abs(py - cy) <= HANDLE_RADIUS) return name;
+    }
+    return null;
+  }
+
+  // Cursor map for corners
+  const CORNER_CURSORS = { tl:'nwse-resize', tr:'nesw-resize', bl:'nesw-resize', br:'nwse-resize' };
+
+  // Update cursor on hover
+  canvas.addEventListener('mousemove', e => {
+    if (imageData.dragging || imageData.resizing) return;
+    const { x, y } = getPos(e);
+    const hit = getCornerHit(x, y);
+    canvas.style.cursor = hit ? CORNER_CURSORS[hit] : 'crosshair';
+  });
+
+  function onStart(e) {
+    e.preventDefault();
+    const { x, y } = getPos(e);
+    const hit = getCornerHit(x, y);
+
+    if (hit) {
+      // ── Resize mode: drag this corner; anchor is opposite corner ──
+      imageData.resizing = hit;
+      imageData.dragging = false;
+      const { crop } = imageData;
+      const cx = crop.w < 0 ? crop.x + crop.w : crop.x;
+      const cy = crop.h < 0 ? crop.y + crop.h : crop.y;
+      const cw = Math.abs(crop.w), ch = Math.abs(crop.h);
+      // Anchor = opposite corner
+      const ax = hit === 'tl' || hit === 'bl' ? cx + cw : cx;
+      const ay = hit === 'tl' || hit === 'tr' ? cy + ch : cy;
+      imageData.anchorX = ax;
+      imageData.anchorY = ay;
+    } else {
+      // ── Draw mode: start fresh crop ──
+      imageData.resizing = null;
+      imageData.dragging = true;
+      imageData.startX = x; imageData.startY = y;
+      imageData.crop = { x, y, w: 0, h: 0 };
+    }
+    animateGlow(imageData);
+  }
+
+  function onMove(e) {
+    if (!imageData.dragging && !imageData.resizing) return;
+    e.preventDefault();
+    const { x, y } = getPos(e);
+
+    if (imageData.resizing) {
+      // Move the dragged corner; keep anchor fixed
+      imageData.crop = {
+        x: imageData.anchorX,
+        y: imageData.anchorY,
+        w: x - imageData.anchorX,
+        h: y - imageData.anchorY,
+      };
+    } else {
+      imageData.crop.w = x - imageData.startX;
+      imageData.crop.h = y - imageData.startY;
+    }
+  }
+
+  function onEnd(e) {
+    if (!imageData.dragging && !imageData.resizing) return;
+    imageData.dragging = false;
+    imageData.resizing = null;
+    cancelAnimationFrame(imageData.animId);
+    redraw(imageData);
+    updateUI();
+  }
+
+  canvas.addEventListener('mousedown', e => {
+    onStart(e);
+    const onDocMove = e => onMove(e);
+    const onDocUp   = e => {
+      onEnd(e);
+      document.removeEventListener('mousemove', onDocMove);
+      document.removeEventListener('mouseup',   onDocUp);
+    };
+    document.addEventListener('mousemove', onDocMove);
+    document.addEventListener('mouseup',   onDocUp);
+  });
+  canvas.addEventListener('touchstart', onStart, { passive: false });
+  canvas.addEventListener('touchmove', onMove, { passive: false });
+  canvas.addEventListener('touchend', onEnd);
+
+  // Save crop
+  saveBtn.addEventListener('click', () => {
+    const croppedCanvas = buildCropCanvas(imageData);
+    if (!croppedCanvas) return;
+    const link = document.createElement('a');
+    link.download = `crop_${num}.png`;
+    link.href = croppedCanvas.toDataURL();
+    link.click();
+    showToast(`✅ Corte ${num} salvo!`);
+  });
+
+  // Clear crop
+  clearCropBtn.addEventListener('click', () => {
+    imageData.crop = { x: 0, y: 0, w: 0, h: 0 };
+    redraw(imageData);
+    updateUI();
+    card.classList.remove('has-crop');
+    showToast('Corte removido');
+  });
+
+  // Remove card
+  removeBtn.addEventListener('click', () => {
+    cancelAnimationFrame(imageData.animId);
+    card.remove();
+    imagesData = imagesData.filter(d => d !== imageData);
+    updateUI();
+  });
+
+  redraw(imageData);
+  updateUI();
+}
+
+// ── Build crop canvas ──
+// crop coords are in display space; divide by displayScale for native pixel coords
+function buildCropCanvas(imageData) {
+  const { crop, img, displayScale } = imageData;
+  const dw = Math.abs(crop.w), dh = Math.abs(crop.h);
+  if (!dw || !dh) return null;
+  const dsx = crop.w < 0 ? crop.x + crop.w : crop.x;
+  const dsy = crop.h < 0 ? crop.y + crop.h : crop.y;
+  // Map back to native pixel space
+  const sx = dsx / displayScale;
+  const sy = dsy / displayScale;
+  const nw = dw / displayScale;
+  const nh = dh / displayScale;
+  // Output at native resolution (clamped to image bounds)
+  const outW = Math.round(Math.min(nw, img.width  - sx));
+  const outH = Math.round(Math.min(nh, img.height - sy));
+  const c = document.createElement('canvas');
+  c.width = outW; c.height = outH;
+  c.getContext('2d').drawImage(img, sx, sy, outW, outH, 0, 0, outW, outH);
+  return c;
+}
+
+// ── Redraw canvas ──
+function redraw(imageData, glowColor) {
+  const { ctx, canvas, img, crop, preview, previewWrap, saveBtn, clearCropBtn, card, num } = imageData;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  const w = Math.abs(crop.w), h = Math.abs(crop.h);
+
+  if (w > 4 && h > 4) {
+    const x = crop.w < 0 ? crop.x + crop.w : crop.x;
+    const y = crop.h < 0 ? crop.y + crop.h : crop.y;
+
+    // Dim outside area
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, canvas.width, y);
+    ctx.fillRect(0, y + h, canvas.width, canvas.height - y - h);
+    ctx.fillRect(0, y, x, h);
+    ctx.fillRect(x + w, y, canvas.width - x - w, h);
+
+    // Border
+    const color = glowColor || 'rgba(120,80,255,0.9)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+    // Corner handles — L-shaped brackets + filled square grab target
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    const cs = 14; // bracket arm length
+    const hs = 5;  // half of filled square size
+    [[x,y],[x+w,y],[x,y+h],[x+w,y+h]].forEach(([cx,cy]) => {
+      const dx = cx === x ? 1 : -1;
+      const dy = cy === y ? 1 : -1;
+      // White L-bracket
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fff';
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * cs, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + dy * cs);
+      ctx.stroke();
+      // Filled square at corner joint for easy grab
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(cx - hs, cy - hs, hs * 2, hs * 2);
+    });
+
+    // Update preview
+    const croppedC = buildCropCanvas(imageData);
+    preview.src = croppedC.toDataURL();
+    preview.classList.add('visible');
+    previewWrap.classList.remove('empty');
+
+    // Crop info — show native pixel coords
+    const ds = imageData.displayScale;
+    const nX = Math.round((crop.w < 0 ? crop.x + crop.w : crop.x) / ds);
+    const nY = Math.round((crop.h < 0 ? crop.y + crop.h : crop.y) / ds);
+    const nW = Math.round(w / ds);
+    const nH = Math.round(h / ds);
+    document.getElementById(`ci-x-${num}`).textContent = nX + 'px';
+    document.getElementById(`ci-y-${num}`).textContent = nY + 'px';
+    document.getElementById(`ci-w-${num}`).textContent = nW + 'px';
+    document.getElementById(`ci-h-${num}`).textContent = nH + 'px';
+
+    saveBtn.disabled = false;
+    clearCropBtn.disabled = false;
+    card.classList.add('has-crop');
+  } else {
+    preview.classList.remove('visible');
+    previewWrap.classList.add('empty');
+    saveBtn.disabled = true;
+    clearCropBtn.disabled = true;
+    card.classList.remove('has-crop');
+    ['x','y','w','h'].forEach(k => {
+      const el = document.getElementById(`ci-${k}-${num}`);
+      if (el) el.textContent = '—';
+    });
+  }
+}
+
+// ── Glow animation ──
+function animateGlow(imageData) {
+  if (!imageData.dragging && !imageData.resizing) return;
+  const t = Date.now() / 1000;
+  const f = (Math.sin(t * 3) + 1) / 2;
+  const c1 = [120, 80, 255], c2 = [0, 212, 180];
+  const r = Math.round(c1[0]*f + c2[0]*(1-f));
+  const g = Math.round(c1[1]*f + c2[1]*(1-f));
+  const b = Math.round(c1[2]*f + c2[2]*(1-f));
+  redraw(imageData, `rgba(${r},${g},${b},0.9)`);
+  imageData.animId = requestAnimationFrame(() => animateGlow(imageData));
+}
+
+// ── Download all as ZIP ──
+downloadAllBtn.addEventListener('click', async () => {
+  const withCrops = imagesData.filter(d => Math.abs(d.crop.w) > 4 && Math.abs(d.crop.h) > 4);
+  if (!withCrops.length) { showToast('Nenhum corte disponível'); return; }
+
+  showProgress('Gerando ZIP…');
+  const zip = new JSZip();
+  const folder = zip.folder('crops');
+
+  for (let i = 0; i < withCrops.length; i++) {
+    setProgress(Math.round((i / withCrops.length) * 100));
+    const d = withCrops[i];
+    const c = buildCropCanvas(d);
+    await new Promise(res => {
+      c.toBlob(blob => { folder.file(`crop_${i + 1}.png`, blob); res(); }, 'image/png');
+    });
+  }
+
+  setProgress(100);
+  const content = await zip.generateAsync({ type: 'blob' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(content);
+  link.download = 'crops.zip';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  setTimeout(hideProgress, 500);
+  showToast(`✅ ${withCrops.length} crop(s) exportados!`);
+});
+</script>
+</body>
+</html>

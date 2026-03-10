@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Copimodel Studio</title>
+
+<!-- Inline SVG favicon — brand stacked rectangles -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='0' y='0' width='22' height='16' rx='2' fill='%231D88F2'/%3E%3Crect x='3' y='3' width='22' height='16' rx='2' fill='%23FFE605'/%3E%3Crect x='6' y='6' width='22' height='16' rx='2' fill='%23E60000'/%3E%3Crect x='9' y='9' width='22' height='16' rx='2' fill='%23fff'/%3E%3C/svg%3E" />
+
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+<header>
+  <div class="logo-header">
+    <!-- Brand logo: stacked rectangles matching SVG -->
+    <div class="logo-mark-header" aria-hidden="true">
+      <svg width="36" height="24" viewBox="0 0 36 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0"  y="0"  width="22" height="15" rx="2" fill="#1D88F2"/>
+        <rect x="3"  y="3"  width="22" height="15" rx="2" fill="#FFE605"/>
+        <rect x="6"  y="6"  width="22" height="15" rx="2" fill="#E60000"/>
+        <rect x="9"  y="9"  width="22" height="15" rx="2" fill="#ffffff"/>
+      </svg>
+    </div>
+    COPIMODEL STUDIO
+  </div>
+</header>
+
+<div id="menu">
+
+  <!-- EDITAR -->
+  <button class="active" data-src="EDITOR_IMAGEM.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M15.728 9.686l-1.414-1.414L5 17.586V19h1.414l9.314-9.314zm1.414-1.414l1.414-1.414-1.414-1.414-1.414 1.414 1.414 1.414zM7.242 21H3v-4.243L16.435 3.322a1 1 0 0 1 1.414 0l2.829 2.829a1 1 0 0 1 0 1.414L7.243 21z"/></svg>
+    EDITAR
+  </button>
+
+  <!-- PDF → IMAGEM -->
+  <button data-src="PDF_para_IMAGEM.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 16l-4-4h2.5V8h3v4H16l-4 4zm-7 3h14v2H5v-2zM20 3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h16zm-1 2H5v12h14V5zM8.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM7 15l2-2.5 1.5 2 2.5-3 3 3.5H7z"/></svg>
+    PDF → IMAGEM
+  </button>
+
+  <!-- IMAGEM → PDF -->
+  <button data-src="IMAGEM_para_PDF.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h16zm-1 2H5v14h14V5zM8.5 12a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM7 15l2-2.5 1.5 2 2.5-3 3 3.5H7zm7-10h2l-4 4-4-4h2V3h4v2z"/></svg>
+    IMAGEM → PDF
+  </button>
+
+  <!-- IMAGEM → PNG -->
+  <button data-src="IMAGEM_para_PNG.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M13 13v6l-4-4h-2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6h-2V5H8v8h3l2 2zm4 0h-2v2h2v2h2v-2h2v-2h-2v-2h-2v2z"/></svg>
+    IMAGEM → PNG
+  </button>
+
+  <!-- RECORTAR -->
+  <button data-src="CROP.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M7 17V1H5v4H1v2h4v10a2 2 0 0 0 2 2h10v4h2v-4h4v-2H7zm10-6h2V5a2 2 0 0 0-2-2H11v2h6v6z"/></svg>
+    RECORTAR
+  </button>
+
+  <!-- RESIZE MANUAL -->
+  <button data-src="RESIZE_MANUAL.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3h6v6h-2V5h-4V3zM3 9V3h6v2H5v4H3zm18 12h-6v-2h4v-4h2v6zM9 21H3v-6h2v4h4v2zM7 8h10v8H7V8zm2 2v4h6v-4H9z"/></svg>
+    RESIZE MANUAL
+  </button>
+
+  <!-- BATCH RESIZE -->
+  <button data-src="RESIZE_FIT.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zm0 10h6v6h-6v-6zM4 14h6v6H4v-6zm2-8v2h2V6H6zm10 0v2h2V6h-2zM6 16v2h2v-2H6zm10 0v2h2v-2h-2z"/></svg>
+    BATCH RESIZE
+  </button>
+
+  <!-- MOSAICO -->
+  <button data-src="MOSAICO.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zm0 10h8v8h-8v-8zM3 13h8v8H3v-8zm2-8v4h4V5H5zm10 0v4h4V5h-4zM5 15v4h4v-4H5zm10 0v4h4v-4h-4z"/></svg>
+    MOSAICO
+  </button>
+
+  <!-- COMBINAR -->
+  <button data-src="COMBINAR.html">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 3a1 1 0 0 1 1 1v7h-2V5H5v14h6v2H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h16zm-1 10h-3v3h-2v-3h-3v-2h3v-3h2v3h3v2z"/></svg>
+    COMBINAR
+  </button>
+
+  <!-- WORD → PDF (external) -->
+  <button data-src="https://tools.pdf24.org/en/word-to-pdf">
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h16zm-1 2H5v16h14V4zM8 11h2.5l1.5 4 1.5-4H16l-2.5 6h-3L8 11z"/></svg>
+    WORD → PDF ↗
+  </button>
+
+</div>
+
+<main>
+  <iframe id="contentFrame" src="EDITOR_IMAGEM.html"></iframe>
+</main>
+
+<script>
+const buttons = document.querySelectorAll('#menu button');
+const iframe = document.getElementById('contentFrame');
+const defaultPage = 'EDITOR_IMAGEM.html';
+const lastPage = sessionStorage.getItem('lastPage') || defaultPage;
+iframe.src = lastPage;
+buttons.forEach(btn => {
+  btn.classList.toggle('active', btn.getAttribute('data-src') === lastPage);
+});
+buttons.forEach(button => {
+  button.addEventListener('click', () => {
+    buttons.forEach(btn => btn.classList.remove('active'));
+    button.classList.add('active');
+    const src = button.getAttribute('data-src');
+    if (src.startsWith('http')) window.open(src, '_blank');
+    else {
+      iframe.src = src;
+      sessionStorage.setItem('lastPage', src);
+    }
+  });
+});
+</script>
+
+</body>
+</html>

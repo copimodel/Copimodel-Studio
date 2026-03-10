@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Imagem → PDF</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="container">
+  <h1>Imagem → PDF</h1>
+  <p class="lead">Arraste imagens para a área abaixo ou clique para selecionar arquivos. Compatível com JPG, PNG, WEBP, AVIF. Altere os tamanhos de cada imagem se necessário. Exportar ficheiros individualmente ou exportar todas num único PDF.</p>
+  <div id="dropArea" tabindex="0" role="button" aria-label="Área para arrastar e soltar imagens ou clicar para selecionar">Arraste e solte arquivos aqui ou clique para selecionar</div>
+  <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" />
+  <div class="card">
+    <div style="display:flex;gap:12px;align-items:center;margin-top:12px">
+      <button id="exportBtn">Exportar todas as imagens para PDF</button>
+      <button id="clearBtn" class="secondary">Limpar</button>
+    </div>
+    <div id="status"></div>
+    <div id="thumbs" class="thumbs"></div>
+    <footer>PDF gerado localmente sem margens com os tamanhos configurados em cada imagem</footer>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://unpkg.com/sortablejs@1.15.0/Sortable.min.js"></script>
+
+<script>
+// ---------- Existing JS unchanged ----------
+const dropArea = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
+const thumbs = document.getElementById('thumbs');
+const exportBtn = document.getElementById('exportBtn');
+const clearBtn = document.getElementById('clearBtn');
+const status = document.getElementById('status');
+const dpi = 200;
+let images = [];
+
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('hover'); });
+dropArea.addEventListener('dragleave', e => { e.preventDefault(); dropArea.classList.remove('hover'); });
+dropArea.addEventListener('drop', e => { e.preventDefault(); dropArea.classList.remove('hover'); handleFiles(e.dataTransfer.files); });
+dropArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+let sortableInstance = new Sortable(thumbs, {
+  animation: 150,
+  ghostClass: 'ghost',
+  handle: '.preview',
+  onEnd: () => {
+    const nodes = Array.from(thumbs.children);
+    images = nodes.map(node => images.find(img => img.div === node));
+    renderThumbs();
+  }
+});
+
+function handleFiles(files) {
+  Array.from(files).forEach(async file => {
+    if (!file.type.startsWith('image/')) return;
+    const dataURL = await readFileAsDataURL(file);
+    const img = await loadImage(dataURL);
+    const defaultWidth = Math.round(img.naturalWidth * 25.4 / dpi);
+    const defaultHeight = Math.round(img.naturalHeight * 25.4 / dpi);
+    images.push({
+      file,
+      dataURL,
+      img,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      pageWidth: defaultWidth,
+      pageHeight: defaultHeight,
+      locked: true
+    });
+    renderThumbs();
+  });
+}
+function readFileAsDataURL(file) {
+  return new Promise(res => {
+    const fr = new FileReader();
+    fr.onload = () => res(fr.result);
+    fr.readAsDataURL(file);
+  });
+}
+function loadImage(src) {
+  return new Promise(res => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.src = src;
+  });
+}
+
+function renderThumbs() {
+  thumbs.innerHTML = '';
+  images.forEach((it, idx) => {
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    it.div = div;
+
+    const controlsDiv = document.createElement('div');
+    controlsDiv.className = 'controls-container';
+    controlsDiv.addEventListener('mousedown', e => e.stopPropagation());
+
+    const sizeDiv = document.createElement('div');
+    sizeDiv.className = 'size-inputs';
+
+    const wInput = document.createElement('input');
+    wInput.type = 'number';
+    wInput.value = it.pageWidth;
+    wInput.min = 1;
+    wInput.max = 9999;
+    wInput.className = 'styled-input';
+    wInput.oninput = function() {
+      if (this.value.length > 4) this.value = this.value.slice(0, 4);
+      it.pageWidth = Math.max(1, Math.round(Number(this.value)));
+      if (it.locked) {
+        it.pageHeight = Math.max(1, Math.round(it.pageWidth * it.height / it.width));
+        hInput.value = it.pageHeight;
+      }
+      updatePreviews();
+    };
+
+    const hInput = document.createElement('input');
+    hInput.type = 'number';
+    hInput.value = it.pageHeight;
+    hInput.min = 1;
+    hInput.max = 9999;
+    hInput.className = 'styled-input';
+    hInput.oninput = function() {
+      if (this.value.length > 4) this.value = this.value.slice(0, 4);
+      it.pageHeight = Math.max(1, Math.round(Number(this.value)));
+      if (it.locked) {
+        it.pageWidth = Math.max(1, Math.round(it.pageHeight * it.width / it.height));
+        wInput.value = it.pageWidth;
+      }
+      updatePreviews();
+    };
+
+    const lockBtn = document.createElement('button');
+    lockBtn.textContent = it.locked ? '🔒' : '🔓';
+    lockBtn.className = 'lock-btn';
+    lockBtn.title = it.locked ? "Manter proporção" : "Desbloquear proporção";
+    lockBtn.onclick = () => {
+      it.locked = !it.locked;
+      lockBtn.textContent = it.locked ? '🔒' : '🔓';
+      lockBtn.title = it.locked ? "Manter proporção" : "Desbloquear proporção";
+    };
+
+    sizeDiv.appendChild(wInput);
+    sizeDiv.appendChild(hInput);
+    controlsDiv.appendChild(sizeDiv);
+    controlsDiv.appendChild(lockBtn);
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'preview';
+    canvas.width = 140;
+    canvas.height = 180;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.textContent = 'Remover';
+    removeBtn.className = 'remove-btn';
+    removeBtn.title = "Remover imagem";
+    removeBtn.onclick = () => {
+      images = images.filter(im => im !== it);
+      renderThumbs();
+    };
+
+    const exportSingleBtn = document.createElement('button');
+    exportSingleBtn.textContent = 'Exportar Esta Imagem';
+    exportSingleBtn.className = 'export-single-btn';
+    exportSingleBtn.title = "Exportar esta imagem para PDF";
+    exportSingleBtn.onclick = () => {
+      exportSinglePdf(it);
+    };
+
+    div.appendChild(controlsDiv);
+    div.appendChild(canvas);
+    div.appendChild(removeBtn);
+    div.appendChild(exportSingleBtn);
+
+    thumbs.appendChild(div);
+  });
+  updatePreviews();
+}
+
+function updatePreviews() {
+  images.forEach((it, idx) => {
+    const canvas = thumbs.children[idx].querySelector('canvas.preview');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const scale = Math.min(canvas.width / it.pageWidth, canvas.height / it.pageHeight, 1);
+    const drawW = it.pageWidth * scale;
+    const drawH = it.pageHeight * scale;
+    ctx.drawImage(it.img, (canvas.width - drawW) / 2, (canvas.height - drawH) / 2, drawW, drawH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeRect(0, 0, canvas.width, canvas.height);
+  });
+}
+
+exportBtn.addEventListener('click', () => {
+  if (images.length === 0) {
+    alert('Selecione pelo menos uma imagem.');
+    return;
+  }
+  exportMultiPagePdf(images);
+});
+clearBtn.addEventListener('click', () => {
+  images = [];
+  thumbs.innerHTML = '';
+  fileInput.value = '';
+  status.textContent = '';
+  status.classList.remove('fade-out');
+});
+
+function exportMultiPagePdf(imagesToExport) {
+  const { jsPDF } = window.jspdf;
+  let pdf;
+  imagesToExport.forEach((it, i) => {
+    const orientation = it.pageWidth >= it.pageHeight ? 'landscape' : 'portrait';
+    const canvas = document.createElement('canvas');
+    canvas.width = it.width;
+    canvas.height = it.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(it.img, 0, 0, it.width, it.height);
+    const dataURL = canvas.toDataURL('image/jpeg', 1);
+    if (i === 0) {
+      pdf = new jsPDF({ unit: 'mm', format: [it.pageWidth, it.pageHeight], orientation: orientation });
+    } else {
+      pdf.addPage([it.pageWidth, it.pageHeight], orientation);
+    }
+    pdf.setPage(i + 1);
+    pdf.addImage(dataURL, 'JPEG', 0, 0, it.pageWidth, it.pageHeight);
+  });
+
+  pdf.save(`imagens_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.pdf`);
+
+  status.textContent = 'PDF gerado com sucesso!';
+  status.classList.remove('fade-out');
+  setTimeout(() => {
+    status.classList.add('fade-out');
+    setTimeout(() => {
+      status.textContent = '';
+      status.classList.remove('fade-out');
+    }, 1000);
+  }, 2000);
+}
+
+function exportSinglePdf(image) {
+  exportMultiPagePdf([image]);
+}
+</script>
+</body>
+</html>

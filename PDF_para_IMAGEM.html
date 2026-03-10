@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PDF → JPG</title>
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="card">
+<h2>PDF → JPG</h2>
+<p class="small muted">Selecione um ou vários ficheiros PDF. Reorganize se necessário e exporte todas as páginas como arquivos JPG. Pré definido para máxima qualidade.</p>
+<div id="dropArea" tabindex="0" role="button" aria-label="Área para arrastar e soltar arquivos PDF ou clicar para selecionar">Arraste e solte arquivos PDF aqui ou clique para selecionar</div>
+<div class="controls">
+  <input id="fileInput" type="file" accept="application/pdf" style="display:none" multiple />
+  <label for="dpi">DPI</label>
+  <input id="dpi" type="number" min="36" max="600" value="300" />
+  <button id="exportBtn" disabled>Exportar tudo</button>
+</div>
+<progress id="progress" value="0" max="100"></progress>
+<div id="status" class="muted"></div>
+<div id="thumbs"></div>
+<p class="muted" style="margin-top:12px;">Execução local sem uploads</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://unpkg.com/sortablejs@1.15.0/Sortable.min.js"></script>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+const fileInput = document.getElementById('fileInput');
+const dropArea = document.getElementById('dropArea');
+const exportBtn = document.getElementById('exportBtn');
+const thumbs = document.getElementById('thumbs');
+const dpiInput = document.getElementById('dpi');
+const progress = document.getElementById('progress');
+const status = document.getElementById('status');
+
+let pdfDocs = [];
+let renderedImages = [];
+let sortableInstance;
+
+function showTemporaryStatus(message, longer = false) {
+  status.textContent = message;
+  status.style.opacity = 1;
+  clearTimeout(status._fadeTimeout);
+  if(longer){
+    status._fadeTimeout = setTimeout(() => {
+      status.style.opacity = 0;
+    }, 3000);
+  } else {
+    status._fadeTimeout = setTimeout(() => {
+      status.style.opacity = 0;
+    }, 2000);
+  }
+}
+
+function updateGlobalPageNumbers() {
+  const thumbsChildren = Array.from(thumbs.children);
+  thumbsChildren.forEach((div, index) => {
+    const globalNumDiv = div.querySelector('.page-number-global');
+    if(globalNumDiv) {
+      globalNumDiv.textContent = index + 1;
+    }
+    const item = renderedImages.find(r => r.div === div);
+    if(item) {
+      item.pageNumber = index + 1;
+    }
+  });
+}
+
+function enableDragging() {
+  sortableInstance = new Sortable(thumbs, {
+    animation: 350,
+    easing: "cubic-bezier(0.25, 1.25, 0.5, 1)",
+    ghostClass: 'ghost',
+    onEnd: () => {
+      const nodes = Array.from(thumbs.children);
+      renderedImages = nodes.map(n => renderedImages.find(r => r.div === n));
+      updateGlobalPageNumbers();
+    }
+  });
+}
+
+function handleFiles(files){
+  Array.from(files).forEach(async file=>{
+    if(file.type!=='application/pdf') return;
+    try{
+      const arrayBuffer = await file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+      pdfDocs.push({file,pdfDoc});
+      showTemporaryStatus(`PDF carregado — ${pdfDocs.reduce((sum,p)=>sum+p.pdfDoc.numPages,0)} página(s)`);
+      exportBtn.disabled=false;
+      await renderThumbnails(pdfDoc);
+      updateGlobalPageNumbers();
+      if(!sortableInstance) {
+        enableDragging();
+      }
+    }catch(err){console.error(err);}
+  });
+}
+
+async function renderThumbnails(pdf){
+  for(let i=1; i<=pdf.numPages; i++){
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({scale:0.5});
+    const canvas=document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    const ctx=canvas.getContext('2d');
+    await page.render({canvasContext:ctx,viewport}).promise;
+    const dataUrl = canvas.toDataURL('image/png');
+
+    const originalPageNumber = i;
+    const div = document.createElement('div');
+    div.className = 'thumb';
+    div.innerHTML = `
+      <div><img src="${dataUrl}" alt="Miniatura da página ${originalPageNumber} do PDF" /></div>
+      <div class="meta">Página ${originalPageNumber}</div>
+      <div class="page-number-global">0</div>
+      <button class="remove-btn">Remover</button>
+      <button class="export-single-btn">Exportar imagem</button>
+    `;
+    thumbs.appendChild(div);
+
+    renderedImages.push({div, canvas, page, pdf, pageNumber: 0});
+
+    div.querySelector('.remove-btn').addEventListener('click', ()=>{
+      thumbs.removeChild(div);
+      renderedImages = renderedImages.filter(r => r.div !== div);
+      updateGlobalPageNumbers();
+      if(renderedImages.length === 0) {
+        exportBtn.disabled = true;
+      }
+    });
+
+    div.querySelector('.export-single-btn').addEventListener('click', async () => {
+      const dpi = Math.max(36, Math.min(600, Number(dpiInput.value) || 150));
+      const scale = dpi / 72;
+      const viewport = page.getViewport({scale});
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = Math.ceil(viewport.width);
+      exportCanvas.height = Math.ceil(viewport.height);
+      const ctx = exportCanvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      await page.render({canvasContext: ctx, viewport}).promise;
+      exportCanvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pagina-${String(originalPageNumber).padStart(3, '0')}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 'image/jpeg', 1);
+    });
+  }
+}
+
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('hover'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('hover'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault();
+  dropArea.classList.remove('hover');
+  handleFiles(e.dataTransfer.files);
+});
+dropArea.addEventListener('click', () => fileInput.click());
+dropArea.addEventListener('keydown', e => {
+  if(e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    fileInput.click();
+  }
+});
+fileInput.addEventListener('change', e => handleFiles(e.target.files));
+exportBtn.addEventListener('click', async () => {
+  if(!renderedImages.length){alert('Nenhuma página para exportar.'); return;}
+  exportBtn.disabled = true;
+  progress.style.display = 'block';
+  progress.value = 0;
+  const dpi = Math.max(36, Math.min(600, Number(dpiInput.value) || 150));
+  const zip = new JSZip();
+  const totalPages = renderedImages.length;
+  for(let i=0; i<renderedImages.length; i++){
+    const r = renderedImages[i];
+    const page = r.page;
+    const scale = dpi / 72;
+    const viewport = page.getViewport({scale});
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({canvasContext: ctx, viewport}).promise;
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 1));
+    zip.file(`pagina-${String(i + 1).padStart(3, '0')}.jpg`, blob);
+    progress.value = Math.round(((i + 1) / totalPages) * 100);
+    status.textContent = `Renderizado ${i + 1} / ${totalPages}`;
+  }
+  const zipBlob = await zip.generateAsync({type: 'blob'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(zipBlob);
+  a.download = 'documentos-jpg.zip';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showTemporaryStatus('Concluído — download do ZIP realizado.', true);
+  exportBtn.disabled = false;
+  progress.style.display = 'none';
+});
+</script>
+</body>
+</html>
